@@ -24,8 +24,67 @@
 </head>
 <body>
   <iframe
-    src="https://script.google.com/macros/s/AKfycbyZj9Le6-_fT0iTfCeClDyc_LZwiAF09_NeMpelFU9CftC5WqdyDPW2_zrG4dGsaCFG/exec"
+    id="appFrame"
     allow="clipboard-read; clipboard-write">
   </iframe>
+
+  <script>
+    (function() {
+      const BASE_EXEC_URL = 'https://script.google.com/macros/s/AKfycbyZj9Le6-_fT0iTfCeClDyc_LZwiAF09_NeMpelFU9CftC5WqdyDPW2_zrG4dGsaCFG/exec';
+      const ALLOWED_PAGES = { beranda: true, kasir: true, piutang: true, akuntansi: true, utang: true, pajak: true };
+      const frame = document.getElementById('appFrame');
+
+      function normalizePage(raw) {
+        const p = String(raw || 'beranda').trim().toLowerCase();
+        return ALLOWED_PAGES[p] ? p : 'beranda';
+      }
+
+      function isTrustedGasOrigin(origin) {
+        return typeof origin === 'string' && (
+          origin === 'https://script.google.com' ||
+          /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com$/i.test(origin)
+        );
+      }
+
+      function loadFrame(page, tiket) {
+        const cleanPage = normalizePage(page);
+        const cleanTiket = /^[a-z0-9-]+$/i.test(String(tiket || '')) ? String(tiket) : '';
+        const params = new URLSearchParams();
+        if (cleanPage !== 'beranda') params.set('page', cleanPage);
+        if (cleanTiket) params.set('tiket', cleanTiket);
+        else params.set('_r', String(Date.now()));
+        const qs = params.toString();
+        frame.src = qs ? (BASE_EXEC_URL + '?' + qs) : BASE_EXEC_URL;
+
+        try {
+          const cleanUrl = cleanPage === 'beranda'
+            ? window.location.pathname
+            : (window.location.pathname + '?page=' + encodeURIComponent(cleanPage));
+          window.history.replaceState(null, '', cleanUrl);
+        } catch (e) {}
+      }
+
+      window.addEventListener('message', function(ev) {
+        if (!isTrustedGasOrigin(ev.origin)) return;
+        const msg = ev.data;
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'LPK_PING') {
+          try {
+            ev.source.postMessage({ type: 'LPK_PONG', path: window.location.pathname }, ev.origin);
+          } catch (e) {}
+          return;
+        }
+        if (msg.type === 'LPK_NAVIGATE') {
+          loadFrame(msg.page, msg.tiket);
+        }
+      });
+
+      const initParams = new URLSearchParams(window.location.search);
+      const initPage = normalizePage(initParams.get('page'));
+      frame.src = initPage === 'beranda'
+        ? BASE_EXEC_URL
+        : (BASE_EXEC_URL + '?page=' + encodeURIComponent(initPage));
+    })();
+  </script>
 </body>
 </html>
